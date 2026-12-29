@@ -1,0 +1,35 @@
+name: OKX monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: Comprobar contratos
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: python okx_check.py
+
+      - name: Guardar estado
+        run: |
+          git config user.name "okx-bot"
+          git config user.email "okx-bot@users.noreply.github.com"
+          git add conocidos.json
+          git diff --cached --quiet || (git commit -m "Actualizar contratos" && git push)

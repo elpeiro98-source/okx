@@ -62,4 +62,21 @@ json.dump(sorted(actuales), open(ARCHIVO, "w"), indent=2)
 print("Contratos vigilados:", sorted(actuales))
 
 if primera:
-    telegram("✅ Monitor OKX iniciado. Contratos actuales: " + ", ".join(sorted(actuales)))
+    ordenados = sorted(
+        actuales.values(),
+        key=lambda i: int(i.get("expTime") or 0),
+        reverse=True,
+    )
+    lineas = []
+    for i in ordenados:
+        exp = i.get("expTime")
+        if exp:
+            dt = datetime.fromtimestamp(int(exp) / 1000, TZ)
+            lineas.append(f"• {i['instId']} → vence {dt:%d/%m/%Y}")
+        else:
+            lineas.append(f"• {i['instId']} → sin fecha")
+    telegram(
+        "✅ Monitor OKX iniciado\n"
+        f"Contratos actuales ({len(ordenados)}):\n"
+        + "\n".join(lineas)
+    )

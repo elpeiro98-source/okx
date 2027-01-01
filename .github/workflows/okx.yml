@@ -8,28 +8,49 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: okx-monitor
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - name: Instalar Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
 
-      - run: pip install requests
+      - name: Instalar dependencias
+        run: pip install requests
 
-      - name: Comprobar contratos
+      - name: Ejecutar monitor
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: python okx_check.py
 
-      - name: Guardar estado
+      - name: Guardar conocidos.json
         run: |
-          git config user.name "okx-bot"
-          git config user.email "okx-bot@users.noreply.github.com"
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
           git add conocidos.json
-          git diff --cached --quiet || (git commit -m "Actualizar contratos" && git push)
+          git diff --staged --quiet || git commit -m "Actualiza conocidos.json"
+
+      - name: Mantener activo (1 commit al mes)
+        run: |
+          ULTIMO=$(git log -1 --format=%ct)
+          AHORA=$(date +%s)
+          if [ $((AHORA - ULTIMO)) -gt 2592000 ]; then
+            git commit --allow-empty -m "keep-alive"
+          fi
+
+      - name: Subir cambios
+        run: git push || echo "Nada que subir"
